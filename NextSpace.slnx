@@ -1,0 +1,15 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/NextSpace.App/NextSpace.App.csproj">
+      <Platform Project="x64" />
+    </Project>
+    <Project Path="src/NextSpace.Core/NextSpace.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NextSpace.Core.Tests/NextSpace.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,56 @@
+using System.ComponentModel;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
+using NextSpace.Core;
+
+namespace NextSpace.App;
+
+/// <summary>A row in the file tree: the repository root, a folder or a changed file.</summary>
+public sealed partial class TreeItem(FileTreeNode node, IReadOnlyList<TreeItem> children) : INotifyPropertyChanged
+{
+    private bool _isViewed;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public FileTreeNode Node { get; } = node;
+    public IReadOnlyList<TreeItem> Children { get; } = children;
+    public bool IsExpanded { get; set; } = true;
+    public string Name => Node.Name;
+    public FileChange? Change => Node.Change;
+    public string Tooltip => Change?.OldPath is { } old ? $"{old} \u2192 {Node.Path}" : Node.Path;
+    public string Glyph => Change is null ? "\uE8B7" : "\uE8A5";
+
+    public string Badge => Change?.Kind switch
+    {
+        ChangeKind.Added => "+",
+        ChangeKind.Deleted => "\u2212",
+        ChangeKind.Renamed => "R",
+        _ => "",
+    };
+
+    public Brush BadgeBrush => (Brush)Application.Current.Resources[Change?.Kind switch
+    {
+        ChangeKind.Added => "AddedBrush",
+        ChangeKind.Deleted => "RemovedBrush",
+        _ => "MutedBrush",
+    }];
+
+    public string AccessibleName => Change is null ? $"Folder {Name}" : $"{Name}, {Change.Kind}{(IsViewed ? ", viewed" : "")}";
+
+    public bool IsViewed
+    {
+        get => _isViewed;
+        set
+        {
+            if (_isViewed == value) return;
+            _isViewed = value;
+            foreach (var name in (string[])[nameof(ViewedVisibility), nameof(TextOpacity), nameof(AccessibleName)])
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
+    }
+
+    public Visibility ViewedVisibility => IsViewed ? Visibility.Visible : Visibility.Collapsed;
+    public double TextOpacity => IsViewed ? 0.6 : 1;
+
+    public IEnumerable<TreeItem> SelfAndDescendants() => Children.SelectMany(c => c.SelfAndDescendants()).Prepend(this);
+}

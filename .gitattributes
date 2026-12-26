@@ -1,0 +1,3 @@
+* text=auto
+# Third-party files, kept exactly as published
+src/NextSpace.App/Web/monaco/** -text -diff linguist-vendored
