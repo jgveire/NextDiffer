@@ -21,6 +21,11 @@ public sealed partial class TreeItem(FileTreeNode node, IReadOnlyList<TreeItem> 
 
     public string Name => Node.Name;
     public FileChange? Change => Node.Change;
+
+    /// <summary>Changed files in this folder and everything below it, as far as the filter shows them.</summary>
+    public int FileCount { get; } = node.Change is null ? children.Sum(c => c.FileCount) : 1;
+
+    public string FolderCount => Change is null ? FileCount.ToString() : "";
     public string Tooltip => Change?.OldPath is { } old ? $"{old} \u2192 {Node.Path}" : Node.Path;
     public string Glyph => Change is null ? "\uE8B7" : "\uE8A5";
 
@@ -39,7 +44,7 @@ public sealed partial class TreeItem(FileTreeNode node, IReadOnlyList<TreeItem> 
         _ => "MutedBrush",
     }];
 
-    public string AccessibleName => Change is null ? $"Folder {Name}" : $"{Name}, {Change.Kind}{(IsViewed ? ", viewed" : "")}";
+    public string AccessibleName => Change is null ? $"Folder {Name}, {FileCount} changed file{(FileCount == 1 ? "" : "s")}" : $"{Name}, {Change.Kind}{(IsViewed ? ", viewed" : "")}";
 
     public bool IsViewed
     {
