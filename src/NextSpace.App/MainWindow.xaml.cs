@@ -33,6 +33,7 @@ public sealed partial class MainWindow : Window
     private string _view = AllChanges;
     private string? _signature;
     private IReadOnlyList<FileChange> _changes = [];
+    private readonly HashSet<string> _collapsed = [];
     private TreeItem? _root;
     private TreeItem? _shown;
     private int _showId;
@@ -122,6 +123,8 @@ public sealed partial class MainWindow : Window
         _branch = null;
         _view = AllChanges;
         _signature = null;
+        _root = null;
+        _collapsed.Clear();
         _settings.LastRepository = path;
         _store.SaveSettings(_settings);
         Notice.IsOpen = false;
@@ -251,7 +254,13 @@ public sealed partial class MainWindow : Window
         if (ShowDeleted.IsChecked == true) kinds.Add(ChangeKind.Deleted);
 
         var visible = FileTree.Filter(_changes, FileFilter.Text, kinds).ToList();
-        var collapsed = _root?.SelfAndDescendants().Where(i => !i.IsExpanded).Select(i => i.Node.Path).ToHashSet() ?? [];
+        // Folders that the filter hides now keep the state they had when they were last shown.
+        foreach (var folder in _root?.SelfAndDescendants().Where(i => i.Children.Count > 0) ?? [])
+        {
+            if (folder.Row.IsExpanded) _collapsed.Remove(folder.Node.Path);
+            else _collapsed.Add(folder.Node.Path);
+        }
+
         var nodes = FileTree.Build(visible);
         var name = _repository is null ? "" : Path.GetFileName(_repository.Path);
         var root = Item(new FileTreeNode(name, "", null, nodes));
@@ -260,7 +269,8 @@ public sealed partial class MainWindow : Window
         _root = root;
         _shown = null;
         _settingSelection = true;
-        Tree.ItemsSource = new[] { root };
+        Tree.RootNodes.Clear();
+        Tree.RootNodes.Add(root.Row);
         _settingSelection = false;
 
         Summary.Text = visible.Count == _changes.Count
@@ -271,11 +281,17 @@ public sealed partial class MainWindow : Window
         UpdateViewedCount();
         Select(selected ?? root, keepPosition: keepPosition && selected is not null);
 
-        TreeItem Item(FileTreeNode node) => new(node, node.Children.Select(Item).ToList())
+        TreeItem Item(FileTreeNode node)
         {
-            IsExpanded = !collapsed.Contains(node.Path),
-            IsViewed = node.Change is not null && IsViewed(node.Change),
-        };
+            var item = new TreeItem(node, node.Children.Select(Item).ToList())
+            {
+                IsViewed = node.Change is not null && IsViewed(node.Change),
+            };
+            item.Row.Content = item;
+            item.Row.IsExpanded = !_collapsed.Contains(node.Path);
+            foreach (var child in item.Children) item.Row.Children.Add(child.Row);
+            return item;
+        }
     }
 
     private void Select(TreeItem item, string? startAt = null, bool keepPosition = false)
@@ -286,14 +302,14 @@ public sealed partial class MainWindow : Window
         {
             if (_shown != item) return;
             _settingSelection = true;
-            Tree.SelectedItem = item;
+            Tree.SelectedNode = item.Row;
             _settingSelection = false;
         });
     }
 
     private void OnTreeSelection(TreeView sender, TreeViewSelectionChangedEventArgs args)
     {
-        if (!_settingSelection && args.AddedItems.FirstOrDefault() is TreeItem item && item != _shown) Show(item);
+        if (!_settingSelection && args.AddedItems.FirstOrDefault() is TreeViewNode { Content: TreeItem item } && item != _shown) Show(item);
     }
 
     private void Show(TreeItem item, string? startAt = null, bool keepPosition = false)

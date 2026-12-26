@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using NextSpace.Core;
 
@@ -14,7 +15,10 @@ public sealed partial class TreeItem(FileTreeNode node, IReadOnlyList<TreeItem> 
 
     public FileTreeNode Node { get; } = node;
     public IReadOnlyList<TreeItem> Children { get; } = children;
-    public bool IsExpanded { get; set; } = true;
+
+    /// <summary>The row in the tree control. It also holds whether the user collapsed this folder.</summary>
+    public TreeViewNode Row { get; } = new();
+
     public string Name => Node.Name;
     public FileChange? Change => Node.Change;
     public string Tooltip => Change?.OldPath is { } old ? $"{old} \u2192 {Node.Path}" : Node.Path;

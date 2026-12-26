@@ -123,10 +123,9 @@
         <TreeView x:Name="Tree" Grid.Row="1" SelectionMode="Single" SelectionChanged="OnTreeSelection"
                   CanDragItems="False" CanReorderItems="False" AllowDrop="False">
           <TreeView.ItemTemplate>
-            <DataTemplate x:DataType="local:TreeItem">
-              <TreeViewItem ItemsSource="{x:Bind Children}" IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
-                            AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind Tooltip}">
+            <DataTemplate x:DataType="TreeViewNode">
+              <TreeViewItem AutomationProperties.Name="{x:Bind ((local:TreeItem)Content).AccessibleName, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind ((local:TreeItem)Content).Tooltip, Mode=OneWay}">
                 <Grid ColumnSpacing="8">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -134,13 +133,13 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
-                  <FontIcon Glyph="{x:Bind Glyph}" FontSize="14" Foreground="{ThemeResource MutedBrush}" />
-                  <TextBlock Grid.Column="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis"
-                             Opacity="{x:Bind TextOpacity, Mode=OneWay}" />
-                  <TextBlock Grid.Column="2" Text="{x:Bind Badge}" FontWeight="SemiBold" Foreground="{x:Bind BadgeBrush}" />
+                  <FontIcon Glyph="{x:Bind ((local:TreeItem)Content).Glyph, Mode=OneWay}" FontSize="14" Foreground="{ThemeResource MutedBrush}" />
+                  <TextBlock Grid.Column="1" Text="{x:Bind ((local:TreeItem)Content).Name, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                             Opacity="{x:Bind ((local:TreeItem)Content).TextOpacity, Mode=OneWay}" />
+                  <TextBlock Grid.Column="2" Text="{x:Bind ((local:TreeItem)Content).Badge, Mode=OneWay}" FontWeight="SemiBold" Foreground="{x:Bind ((local:TreeItem)Content).BadgeBrush, Mode=OneWay}" />
                   <FontIcon Grid.Column="3" Glyph="&#xE73E;" FontSize="12" Margin="0,0,8,0"
                             Foreground="{ThemeResource AddedBrush}"
-                            Visibility="{x:Bind ViewedVisibility, Mode=OneWay}" />
+                            Visibility="{x:Bind ((local:TreeItem)Content).ViewedVisibility, Mode=OneWay}" />
                 </Grid>
               </TreeViewItem>
             </DataTemplate>
