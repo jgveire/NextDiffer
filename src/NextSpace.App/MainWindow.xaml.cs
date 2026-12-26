@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.Web.WebView2.Core;
@@ -36,6 +37,7 @@ public sealed partial class MainWindow : Window
     private IReadOnlyList<FileChange> _changes = [];
     private readonly HashSet<string> _collapsed = [];
     private bool _searching;
+    private string _layout = "";
     private TreeItem? _root;
     private TreeItem? _shown;
     private int _showId;
@@ -51,7 +53,7 @@ public sealed partial class MainWindow : Window
         _settings = _store.LoadSettings();
 
         RootFolder.Text = _settings.RootFolder;
-        SideBySide.IsChecked = _settings.SideBySide;
+        SelectLayout(_settings.SideBySide ? SideBySideItem : InlineItem);
         IgnoreWhitespace.IsChecked = _settings.IgnoreWhitespace;
         TreeColumn.Width = new GridLength(_settings.TreeWidth);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "NextSpace.ico"));
@@ -380,7 +382,7 @@ public sealed partial class MainWindow : Window
         type = "options",
         value = new
         {
-            sideBySide = _settings.SideBySide,
+            layout = _layout,
             ignoreWhitespace = _settings.IgnoreWhitespace,
             dark = Root.ActualTheme == ElementTheme.Dark,
         },
@@ -495,10 +497,31 @@ public sealed partial class MainWindow : Window
 
     private void OnOptions(object sender, RoutedEventArgs e)
     {
-        _settings.SideBySide = SideBySide.IsChecked == true;
         _settings.IgnoreWhitespace = IgnoreWhitespace.IsChecked == true;
         _store.SaveSettings(_settings);
         SendOptions();
+    }
+
+    private void OnLayout(object sender, RoutedEventArgs e)
+    {
+        var item = (RadioMenuFlyoutItem)sender;
+        SelectLayout(item);
+        // One side only lasts until the app closes, so it never starts with half a diff.
+        if (item == SideBySideItem || item == InlineItem)
+        {
+            _settings.SideBySide = item == SideBySideItem;
+            _store.SaveSettings(_settings);
+        }
+
+        SendOptions();
+    }
+
+    private void SelectLayout(RadioMenuFlyoutItem item)
+    {
+        item.IsChecked = true;
+        _layout = (string)item.Tag;
+        LayoutButton.Content = item.Text;
+        AutomationProperties.SetName(LayoutButton, $"View: {item.Text}");
     }
 
     private void OnFilter(object sender, TextChangedEventArgs e) => BuildTree(keepPosition: false);

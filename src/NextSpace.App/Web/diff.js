@@ -14,7 +14,7 @@
 
   const root = document.getElementById('files');
   const send = message => window.chrome?.webview?.postMessage(message);
-  const options = { sideBySide: true, ignoreWhitespace: false, dark: false };
+  const options = { layout: 'sideBySide', ignoreWhitespace: false, dark: false };
   let monaco, view = { id: 0, mode: 'stack' }, cards = [], observer, pointer = null, modelCount = 0;
   const idleEditors = { diff: [], plain: [] };
 
@@ -35,7 +35,7 @@
   });
 
   function createDiffEditor() {
-    const host = el('div', 'editor');
+    const host = el('div', 'editor two-sided');
     const editor = monaco.editor.createDiffEditor(host, {
       ...sharedOptions(), originalEditable: false, useInlineViewWhenSpaceIsLimited: false,
       renderMarginRevertIcon: false, renderGutterMenu: false,
@@ -238,9 +238,12 @@
 
     applyOptions() {
       this.entry?.editor.updateOptions({
-        renderSideBySide: options.sideBySide,
+        renderSideBySide: options.layout !== 'inline',
+        // For one side, the other gets Monaco's smallest width, which diff.css moves out of view.
+        splitViewDefaultRatio: { left: 0.9, right: 0.1 }[options.layout] ?? 0.5,
+        enableSplitViewResizing: options.layout === 'sideBySide',
         ignoreTrimWhitespace: options.ignoreWhitespace,
-        renderOverviewRuler: view.mode === 'single',
+        renderOverviewRuler: view.mode === 'single' && options.layout !== 'left',
       });
     }
 
@@ -384,6 +387,7 @@
   function applyOptions(message) {
     Object.assign(options, message);
     document.documentElement.classList.toggle('dark', options.dark);
+    document.documentElement.dataset.layout = options.layout;
     monaco.editor.setTheme(options.dark ? 'nextspace-dark' : 'nextspace-light');
     cards.forEach(card => card.applyOptions());
     pointer = null;

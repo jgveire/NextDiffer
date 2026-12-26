@@ -8,7 +8,9 @@ pull request. It reads your local clones only and never contacts Azure DevOps, a
 1. Start `publish\NextSpace.exe`. It lists every repository below `C:\DEV`; choose another folder in Settings.
 2. Pick a repository. The checked-out branch is compared with the point where it split from origin's default branch.
 3. Click the repository or a folder in the tree for stacked diffs, or a file for only that diff.
-4. Use the "All changes" dropdown to see one commit, or your uncommitted changes.
+4. Choose Side by side, Inline, Left only (old) or Right only (new) in the toolbar. New and deleted files are always
+   shown in full. The app starts with the last two-sided view.
+5. Use the "All changes" dropdown to see one commit, or your uncommitted changes.
 
 | Key | Action |
 |---|---|
