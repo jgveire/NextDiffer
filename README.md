@@ -16,7 +16,7 @@ pull request. It reads your local clones only and never contacts Azure DevOps, a
 |---|---|
 | F8 / Shift+F8 | Next / previous change |
 | F9 / Shift+F9 | Next / previous file |
-| F5 | Read the repository again (also happens when you return to the window) |
+| F5 | Read the repository again (also happens by itself when files, commits or branches change) |
 
 NextSpace never changes your files, index or local branches. Fetching updates only `origin/*`.
 Settings and viewed marks are stored in `%LOCALAPPDATA%\NextSpace`. Set `NEXTSPACE_DATA` to use another folder.

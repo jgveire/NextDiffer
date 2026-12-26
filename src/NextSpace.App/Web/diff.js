@@ -96,13 +96,24 @@
   // ---------------------------------------------------------------- cards
 
   class Card {
-    constructor(file) {
+    constructor(file, previous) {
       this.file = file;
       this.contents = null;
       this.entry = null;
       this.requested = false;
       this.waiting = [];
       this.build();
+      if (!previous) return;
+      this.scrollTop = previous.scrollTop;
+      if (previous.body.style.height) this.setHeight(parseFloat(previous.body.style.height));
+      if (previous.collapsed && !previous.file.viewed) this.collapse(true);
+    }
+
+    /** Same contents in a new view: a request that was still open is dropped, so allow a new one. */
+    refresh(file) {
+      this.requested = false;
+      if (file.viewed !== this.file.viewed) this.setViewed(file.viewed);
+      return this;
     }
 
     build() {
@@ -257,6 +268,7 @@
     release() {
       const { entry } = this;
       if (!entry) return;
+      this.scrollTop = entry.editor.getModifiedEditor().getScrollTop();
       this.entry = null;
       entry.card = null;
       entry.editor.setModel(null);
@@ -276,6 +288,10 @@
       this.note.hidden = !onlyWhitespace;
       this.note.textContent = 'Only whitespace changes';
       this.fit();
+      if (this.scrollTop) {
+        this.entry.editor.getModifiedEditor().setScrollTop(this.scrollTop);
+        this.scrollTop = 0;
+      }
       this.settled();
     }
 
@@ -313,11 +329,15 @@
   function show(message) {
     observer?.disconnect();
     const keep = message.keepPosition ? root.scrollTop : 0;
-    cards.forEach(card => card.dispose());
+    // On a refresh, cards of unchanged files stay as they are and changed ones keep their size and scroll position.
+    const old = new Map(message.keepPosition && message.mode === view.mode ? cards.map(card => [card.file.path, card]) : []);
+    const reuse = file => old.get(file.path)?.file.version === file.version ? old.get(file.path) : null;
+    const reused = new Set(message.files.map(reuse));
+    cards.filter(card => !reused.has(card)).forEach(card => card.dispose());
     view = { id: message.id, mode: message.mode };
     pointer = null;
     root.className = message.mode;
-    cards = message.files.map(file => new Card(file));
+    cards = message.files.map(file => reuse(file)?.refresh(file) ?? new Card(file, old.get(file.path)));
     root.replaceChildren(...cards.map(card => card.element));
     if (message.text) root.append(el('div', 'message', message.text));
 

@@ -22,6 +22,10 @@ public sealed class GitRepository(string path)
     public async Task<bool> HasOriginAsync(CancellationToken ct = default) =>
         await _git.TryTextAsync(ct, "remote", "get-url", "origin") is not null;
 
+    /// <summary>The folder with branches and commits, which linked worktrees share.</summary>
+    public Task<string> GetGitDirectoryAsync(CancellationToken ct = default) =>
+        TrimmedAsync(ct, "rev-parse", "--path-format=absolute", "--git-common-dir");
+
     public async Task<IReadOnlyList<BranchInfo>> GetBranchesAsync(CancellationToken ct = default)
     {
         var output = await _git.TextAsync(ct, "for-each-ref", "--sort=-committerdate",

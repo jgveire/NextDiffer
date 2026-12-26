@@ -13,7 +13,7 @@ public sealed partial class TreeItem(FileTreeNode node, IReadOnlyList<TreeItem> 
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public FileTreeNode Node { get; } = node;
+    public FileTreeNode Node { get; private set; } = node;
     public IReadOnlyList<TreeItem> Children { get; } = children;
 
     /// <summary>The row in the tree control. It also holds whether the user collapsed this folder.</summary>
@@ -60,6 +60,13 @@ public sealed partial class TreeItem(FileTreeNode node, IReadOnlyList<TreeItem> 
 
     public Visibility ViewedVisibility => IsViewed ? Visibility.Visible : Visibility.Collapsed;
     public double TextOpacity => IsViewed ? 0.6 : 1;
+
+    /// <summary>Same file, other contents.</summary>
+    public void Update(FileChange change, bool viewed)
+    {
+        Node = Node with { Change = change };
+        IsViewed = viewed;
+    }
 
     public IEnumerable<TreeItem> SelfAndDescendants() => Children.SelectMany(c => c.SelfAndDescendants()).Prepend(this);
 }

@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Windows.Storage.Pickers;
 using NextSpace.Core;
@@ -27,6 +28,8 @@ public sealed partial class MainWindow : Window
     private readonly AppSettings _settings;
     private readonly DispatcherTimer _fetchTimer = new() { Interval = FetchInterval };
     private readonly SemaphoreSlim _contentSlots = new(4);
+    private readonly DispatcherTimer _diskTimer = new() { Interval = TimeSpan.FromMilliseconds(700) };
+    private RepositoryWatcher? _watcher;
     private CancellationTokenSource _loading = new();
     private CancellationTokenSource _fetching = new();
 
@@ -63,9 +66,12 @@ public sealed partial class MainWindow : Window
         Root.Loaded += OnLoaded;
         Activated += OnActivated;
         _fetchTimer.Tick += async (_, _) => await FetchAsync(allowPrompt: false);
+        _diskTimer.Tick += OnDiskTimer;
         Closed += (_, _) =>
         {
             _fetchTimer.Stop();
+            _diskTimer.Stop();
+            _watcher?.Dispose();
             _loading.Cancel();
             _fetching.Cancel();
         };
@@ -135,10 +141,45 @@ public sealed partial class MainWindow : Window
         Notice.IsOpen = false;
         FetchStatus.Text = "";
         _fetchTimer.Stop();
+        _diskTimer.Stop();
+        _watcher?.Dispose();
+        _watcher = null;
 
         await ReloadAsync();
+        await WatchAsync(_repository);
         _fetchTimer.Start();
         await FetchAsync(allowPrompt: false);
+    }
+
+    private async Task WatchAsync(GitRepository repository)
+    {
+        try
+        {
+            var watcher = new RepositoryWatcher(repository.Path, await repository.GetGitDirectoryAsync());
+            if (repository != _repository)
+            {
+                watcher.Dispose(); // another repository was opened meanwhile
+                return;
+            }
+
+            _watcher = watcher;
+            watcher.Changed += change => DispatcherQueue.TryEnqueue(() =>
+            {
+                // Edited files only matter for uncommitted changes. One refresh covers everything until the timer ends.
+                if (watcher == _watcher && (change == DiskChange.Git || _view == Uncommitted)) _diskTimer.Start();
+            });
+        }
+        catch (Exception error) when (error is GitException or IOException or ArgumentException)
+        {
+            // Still refreshes when the window is activated, after a fetch and with F5.
+        }
+    }
+
+    private async void OnDiskTimer(object? sender, object e)
+    {
+        if (Busy.IsActive) return; // try again at the next tick
+        _diskTimer.Stop();
+        await ReloadAsync();
     }
 
     /// <summary>Reads everything for the current choices again, but only redraws when something changed.</summary>
@@ -176,6 +217,8 @@ public sealed partial class MainWindow : Window
             _view = view;
             Title = $"{Path.GetFileName(repository.Path)}: {branch.Name} - {AppTitle}";
             ShowPickers(branches, branch, target, detected, chosenBase, commits);
+
+            if (Notice.Severity == InfoBarSeverity.Error) Notice.IsOpen = false;
 
             var signature = string.Join('\n', changes.Select(c => c.Fingerprint)
                 .Prepend($"{repository.Path}|{branch.RefName}|{view}|{comparison}"));
@@ -259,6 +302,9 @@ public sealed partial class MainWindow : Window
         if (ShowDeleted.IsChecked == true) kinds.Add(ChangeKind.Deleted);
 
         var visible = FileTree.Filter(_changes, FileFilter.Text, kinds).ToList();
+        ShowCounts(visible);
+        if (keepPosition && UpdateTree(visible)) return;
+
         // A text filter opens every folder to show its matches, so only remember what was collapsed without one.
         // Folders that the change type filter hides keep the state they had when they were last shown.
         var searched = _searching;
@@ -276,17 +322,18 @@ public sealed partial class MainWindow : Window
         var selected = root.SelfAndDescendants().FirstOrDefault(i => i.Node.Path == _shown?.Node.Path);
         _root = root;
         _shown = null;
+        var scroller = keepPosition ? FindScroller(Tree) : null;
+        var offset = scroller?.VerticalOffset ?? 0;
         _settingSelection = true;
         Tree.RootNodes.Clear();
         Tree.RootNodes.Add(root.Row);
         _settingSelection = false;
+        if (offset > 0)
+        {
+            Tree.UpdateLayout();
+            scroller!.ChangeView(null, offset, null, disableAnimation: true);
+        }
 
-        Summary.Text = visible.Count == _changes.Count
-            ? $"{_changes.Count} changed file{(_changes.Count == 1 ? "" : "s")}"
-            : $"{visible.Count} of {_changes.Count} changed files";
-        AddedCount.Text = $"+{visible.Sum(c => c.Added)}";
-        RemovedCount.Text = $"\u2212{visible.Sum(c => c.Removed)}";
-        UpdateViewedCount();
         Select(selected ?? root, keepPosition: keepPosition && selected is not null);
 
         TreeItem Item(FileTreeNode node)
@@ -300,6 +347,40 @@ public sealed partial class MainWindow : Window
             foreach (var child in item.Children) item.Row.Children.Add(child.Row);
             return item;
         }
+    }
+
+    private void ShowCounts(List<FileChange> visible)
+    {
+        Summary.Text = visible.Count == _changes.Count
+            ? $"{_changes.Count} changed file{(_changes.Count == 1 ? "" : "s")}"
+            : $"{visible.Count} of {_changes.Count} changed files";
+        AddedCount.Text = $"+{visible.Sum(c => c.Added)}";
+        RemovedCount.Text = $"\u2212{visible.Sum(c => c.Removed)}";
+        UpdateViewedCount();
+    }
+
+    /// <summary>Keeps the rows as they are when only the contents of files changed.</summary>
+    private bool UpdateTree(List<FileChange> visible)
+    {
+        if (_root is null || _shown is null) return false;
+        var rows = _root.SelfAndDescendants().Where(i => i.Change is not null).ToDictionary(i => i.Node.Path);
+        if (rows.Count != visible.Count || !visible.All(c => rows.TryGetValue(c.Path, out var row)
+                && row.Change!.Kind == c.Kind && row.Change.OldPath == c.OldPath)) return false;
+
+        foreach (var change in visible) rows[change.Path].Update(change, IsViewed(change));
+        Show(_shown, keepPosition: true);
+        return true;
+    }
+
+    private static ScrollViewer? FindScroller(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if ((child as ScrollViewer ?? FindScroller(child)) is { } found) return found;
+        }
+
+        return null;
     }
 
     private void Select(TreeItem item, string? startAt = null, bool keepPosition = false)
@@ -323,7 +404,7 @@ public sealed partial class MainWindow : Window
     private void Show(TreeItem item, string? startAt = null, bool keepPosition = false)
     {
         _shown = item;
-        var files = item.Change is { } single ? [single] : FileTree.Flatten(item.Node.Children).ToList();
+        var files = item.SelfAndDescendants().Select(i => i.Change).OfType<FileChange>().ToList();
         Post(new
         {
             type = "show",
@@ -335,6 +416,7 @@ public sealed partial class MainWindow : Window
             files = files.Select(c => new
             {
                 path = c.Path,
+                version = c.Fingerprint,
                 oldPath = c.OldPath,
                 kind = c.Kind.ToString().ToLowerInvariant(),
                 added = c.Added,
