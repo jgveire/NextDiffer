@@ -16,7 +16,7 @@
   const send = message => window.chrome?.webview?.postMessage(message);
   const options = { sideBySide: true, ignoreWhitespace: false, dark: false };
   let monaco, view = { id: 0, mode: 'stack' }, cards = [], observer, pointer = null, modelCount = 0;
-  const idleEditors = [];
+  const idleEditors = { diff: [], plain: [] };
 
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -27,20 +27,59 @@
 
   // ---------------------------------------------------------------- editors
 
-  function createEditor() {
+  const sharedOptions = () => ({
+    readOnly: true, domReadOnly: true, automaticLayout: true, links: false, fontSize: 13, lineHeight: LINE_HEIGHT,
+    minimap: { enabled: false }, scrollBeyondLastLine: false, renderValidationDecorations: 'off',
+    stickyScroll: { enabled: false }, contextmenu: false, occurrencesHighlight: 'off',
+    scrollbar: { alwaysConsumeMouseWheel: false }, unicodeHighlight: { ambiguousCharacters: false },
+  });
+
+  function createDiffEditor() {
     const host = el('div', 'editor');
     const editor = monaco.editor.createDiffEditor(host, {
-      readOnly: true, domReadOnly: true, originalEditable: false, automaticLayout: true, links: false,
-      fontSize: 13, lineHeight: LINE_HEIGHT, minimap: { enabled: false }, scrollBeyondLastLine: false,
-      renderValidationDecorations: 'off', useInlineViewWhenSpaceIsLimited: false, renderMarginRevertIcon: false,
-      renderGutterMenu: false, stickyScroll: { enabled: false }, contextmenu: false, occurrencesHighlight: 'off',
+      ...sharedOptions(), originalEditable: false, useInlineViewWhenSpaceIsLimited: false,
+      renderMarginRevertIcon: false, renderGutterMenu: false,
       hideUnchangedRegions: { enabled: true, contextLineCount: 3, minimumLineCount: 3, revealLineCount: 20 },
-      scrollbar: { alwaysConsumeMouseWheel: false }, unicodeHighlight: { ambiguousCharacters: false },
     });
-    const entry = { host, editor, card: null };
+    const entry = { host, editor, card: null, pool: idleEditors.diff };
     const resized = () => entry.card?.fit();
     editor.getModifiedEditor().onDidContentSizeChange(resized);
     editor.onDidUpdateDiff(() => entry.card?.diffReady());
+    return entry;
+  }
+
+  /** Shows a new or deleted file. The diff editor sees the missing side as one empty line and marks it as changed. */
+  function createPlainEditor() {
+    const host = el('div', 'editor');
+    const code = monaco.editor.create(host, { ...sharedOptions(), model: null });
+    const decorations = code.createDecorationsCollection();
+    const entry = { host, card: null, pool: idleEditors.plain };
+    // The parts of the diff editor that cards use.
+    entry.editor = {
+      getModifiedEditor: () => code,
+      getLineChanges: () => [{ modifiedStartLineNumber: 1 }],
+      updateOptions: value => code.updateOptions(value),
+      dispose: () => code.dispose(),
+      setModel: models => {
+        decorations.clear();
+        const deleted = models?.original.getValueLength() > 0;
+        const model = models && (deleted ? models.original : models.modified);
+        code.setModel(model);
+        if (!model) return;
+        const lines = model.getLineCount();
+        const last = model.getLineLength(lines) === 0 ? lines - 1 : lines; // the end of the file is not a line
+        if (last > 0) decorations.set([{
+          range: new monaco.Range(1, 1, last, 1),
+          options: {
+            isWholeLine: true, className: deleted ? 'removed-line' : 'added-line',
+            marginClassName: deleted ? 'removed-line' : 'added-line',
+            linesDecorationsClassName: deleted ? 'removed-sign' : 'added-sign',
+          },
+        }]);
+        queueMicrotask(() => entry.card?.diffReady());
+      },
+    };
+    code.onDidContentSizeChange(() => entry.card?.fit());
     return entry;
   }
 
@@ -104,6 +143,8 @@
       this.element.append(header, this.body);
       if (file.viewed && view.mode === 'stack') this.collapse(true);
     }
+
+    get oneSided() { return this.file.kind === 'added' || this.file.kind === 'deleted'; }
 
     get collapsed() { return this.element.classList.contains('collapsed'); }
 
@@ -179,7 +220,9 @@
 
     attach() {
       if (this.entry) return;
-      const entry = idleEditors.pop() ?? createEditor();
+      const entry = this.oneSided
+        ? idleEditors.plain.pop() ?? createPlainEditor()
+        : idleEditors.diff.pop() ?? createDiffEditor();
       this.entry = entry;
       this.ready = false;
       entry.host.style.visibility = 'hidden';
@@ -194,10 +237,8 @@
     }
 
     applyOptions() {
-      const oneSided = this.file.kind === 'added' || this.file.kind === 'deleted';
-      this.element.classList.toggle('one-sided', oneSided);
       this.entry?.editor.updateOptions({
-        renderSideBySide: options.sideBySide && !oneSided,
+        renderSideBySide: options.sideBySide,
         ignoreTrimWhitespace: options.ignoreWhitespace,
         renderOverviewRuler: view.mode === 'single',
       });
@@ -212,7 +253,7 @@
       this.models.original.dispose();
       this.models.modified.dispose();
       entry.host.remove();
-      if (idleEditors.length < MAX_IDLE_EDITORS) idleEditors.push(entry);
+      if (entry.pool.length < MAX_IDLE_EDITORS) entry.pool.push(entry);
       else entry.editor.dispose();
     }
 
@@ -392,7 +433,7 @@
       },
     });
     window.nextspace = { receive, stats: () => ({
-      cards: cards.length, live: cards.filter(c => c.entry).length, idle: idleEditors.length,
+      cards: cards.length, live: cards.filter(c => c.entry).length, idle: idleEditors.diff.length + idleEditors.plain.length,
       models: monaco.editor.getModels().length, pointer, top: root.scrollTop,
     }) };
     window.chrome?.webview?.addEventListener('message', event => receive(event.data));
