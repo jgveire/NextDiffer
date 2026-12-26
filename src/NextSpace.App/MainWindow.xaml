@@ -103,6 +103,8 @@
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <TextBox x:Name="FileFilter" PlaceholderText="Filter files" TextChanged="OnFilter" />
           <DropDownButton x:Name="KindFilter" Grid.Column="1" AutomationProperties.Name="Filter by change type"
@@ -119,6 +121,14 @@
               </Flyout>
             </DropDownButton.Flyout>
           </DropDownButton>
+          <Button Grid.Column="2" Padding="8,5" Click="OnExpandAll" AutomationProperties.Name="Expand all folders"
+                  ToolTipService.ToolTip="Expand all folders">
+            <FontIcon Glyph="&#xF164;" FontSize="14" />
+          </Button>
+          <Button Grid.Column="3" Padding="8,5" Click="OnCollapseAll" AutomationProperties.Name="Collapse all folders"
+                  ToolTipService.ToolTip="Collapse all folders">
+            <FontIcon Glyph="&#xF166;" FontSize="14" />
+          </Button>
         </Grid>
         <TreeView x:Name="Tree" Grid.Row="1" SelectionMode="Single" SelectionChanged="OnTreeSelection"
                   CanDragItems="False" CanReorderItems="False" AllowDrop="False">

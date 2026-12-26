@@ -35,6 +35,7 @@ public sealed partial class MainWindow : Window
     private string? _signature;
     private IReadOnlyList<FileChange> _changes = [];
     private readonly HashSet<string> _collapsed = [];
+    private bool _searching;
     private TreeItem? _root;
     private TreeItem? _shown;
     private int _showId;
@@ -256,8 +257,11 @@ public sealed partial class MainWindow : Window
         if (ShowDeleted.IsChecked == true) kinds.Add(ChangeKind.Deleted);
 
         var visible = FileTree.Filter(_changes, FileFilter.Text, kinds).ToList();
-        // Folders that the filter hides now keep the state they had when they were last shown.
-        foreach (var folder in _root?.SelfAndDescendants().Where(i => i.Children.Count > 0) ?? [])
+        // A text filter opens every folder to show its matches, so only remember what was collapsed without one.
+        // Folders that the change type filter hides keep the state they had when they were last shown.
+        var searched = _searching;
+        _searching = !string.IsNullOrWhiteSpace(FileFilter.Text);
+        foreach (var folder in searched ? [] : _root?.SelfAndDescendants().Where(i => i.Children.Count > 0) ?? [])
         {
             if (folder.Row.IsExpanded) _collapsed.Remove(folder.Node.Path);
             else _collapsed.Add(folder.Node.Path);
@@ -290,7 +294,7 @@ public sealed partial class MainWindow : Window
                 IsViewed = node.Change is not null && IsViewed(node.Change),
             };
             item.Row.Content = item;
-            item.Row.IsExpanded = !_collapsed.Contains(node.Path);
+            item.Row.IsExpanded = _searching || !_collapsed.Contains(node.Path);
             foreach (var child in item.Children) item.Row.Children.Add(child.Row);
             return item;
         }
@@ -499,6 +503,23 @@ public sealed partial class MainWindow : Window
 
     private void OnFilter(object sender, TextChangedEventArgs e) => BuildTree(keepPosition: false);
     private void OnKindFilter(object sender, RoutedEventArgs e) => BuildTree(keepPosition: false);
+
+    private void OnExpandAll(object sender, RoutedEventArgs e)
+    {
+        _collapsed.Clear(); // includes folders that the filter hides now
+        SetExpanded(true);
+    }
+
+    private void OnCollapseAll(object sender, RoutedEventArgs e) => SetExpanded(false);
+
+    /// <summary>Applies to every folder below the repository; the repository itself always stays open.</summary>
+    private void SetExpanded(bool expanded)
+    {
+        if (_root is null) return;
+        _root.Row.IsExpanded = true;
+        foreach (var folder in _root.SelfAndDescendants().Skip(1).Where(i => i.Children.Count > 0))
+            folder.Row.IsExpanded = expanded;
+    }
 
     private void Navigate(string type, int direction) => Post(new { type, direction });
     private void OnNextChange(object sender, RoutedEventArgs e) => Navigate("change", 1);
