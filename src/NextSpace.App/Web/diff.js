@@ -236,11 +236,18 @@
       entry.card = this;
     }
 
-    applyOptions() {
+    updateEditor(changes) {
       this.entry?.editor.updateOptions({
-        renderSideBySide: options.layout !== 'inline',
+        ...changes,
         // For one side, the other gets Monaco's smallest width, which diff.css moves out of view.
+        // Monaco resets this to 0.5 on every update that leaves it out.
         splitViewDefaultRatio: { left: 0.9, right: 0.1 }[options.layout] ?? 0.5,
+      });
+    }
+
+    applyOptions() {
+      this.updateEditor({
+        renderSideBySide: options.layout !== 'inline',
         enableSplitViewResizing: options.layout === 'sideBySide',
         ignoreTrimWhitespace: options.ignoreWhitespace,
         renderOverviewRuler: view.mode === 'single' && options.layout !== 'left',
@@ -278,7 +285,7 @@
       const fits = view.mode === 'stack' && height <= MAX_EDITOR_HEIGHT;
       if (this.entry.fits !== fits) {
         this.entry.fits = fits;
-        this.entry.editor.updateOptions({
+        this.updateEditor({
           scrollbar: {
             vertical: fits ? 'hidden' : 'auto', verticalScrollbarSize: fits ? 0 : 14, alwaysConsumeMouseWheel: false,
           },

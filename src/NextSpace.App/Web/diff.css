@@ -45,8 +45,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .single .card > .body { flex: 1; min-height: 0; }
 .single .toggle { display: none; }
 /* Left only and right only: Monaco gives each side at least 10% and 100px, so push the other one outside the card.
-   A ninth of the card is a tenth of the widened editor. */
-[data-layout="left"] .two-sided { right: calc(-1 * max(100px, 100% / 9)); }
+   A ninth of the card is a tenth of the widened editor; the 2px hide what rounding leaves. */
+[data-layout="left"] .two-sided { right: calc(-1 * max(100px, 100% / 9 + 2px)); }
 [data-layout="right"] .two-sided { left: calc(-1 * max(100px, 100% / 9)); }
 
 /* New and deleted files */
