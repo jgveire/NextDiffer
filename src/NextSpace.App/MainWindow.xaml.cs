@@ -18,6 +18,7 @@ public sealed partial class MainWindow : Window
     private const string AllChanges = "all";
     private const string Uncommitted = "uncommitted";
     private const string DetectBase = "";
+    private static readonly string AppTitle = $"NextSpace {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
     private static readonly TimeSpan FetchInterval = TimeSpan.FromMinutes(5);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -43,6 +44,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Title = AppTitle;
         _store = Environment.GetEnvironmentVariable("NEXTSPACE_DATA") is { Length: > 0 } folder
             ? new LocalStore(folder) : LocalStore.Default;
         _settings = _store.LoadSettings();
@@ -169,7 +171,7 @@ public sealed partial class MainWindow : Window
 
             _branch = branch.RefName;
             _view = view;
-            Title = $"{Path.GetFileName(repository.Path)}: {branch.Name} - NextSpace";
+            Title = $"{Path.GetFileName(repository.Path)}: {branch.Name} - {AppTitle}";
             ShowPickers(branches, branch, target, detected, chosenBase, commits);
 
             var signature = string.Join('\n', changes.Select(c => c.Fingerprint)
