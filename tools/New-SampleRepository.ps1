@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Creates a folder with a generated repository (and its own local origin) to try NextSpace without real code.
+  Creates a folder with a generated repository (and its own local origin) to try NextDiffer without real code.
 #>
 param([Parameter(Mandatory)][string]$Folder)
 $ErrorActionPreference = 'Stop'

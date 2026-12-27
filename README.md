@@ -1,11 +1,11 @@
-# NextSpace
+# NextDiffer
 
 Windows app that shows what a branch changes compared with master/main, like the Files tab of an Azure DevOps
 pull request. It reads your local clones only and never contacts Azure DevOps, apart from `git fetch origin`.
 
 ## Use
 
-1. Start `publish\NextSpace.exe`. It lists every repository below `C:\DEV`; choose another folder in Settings.
+1. Start `publish\NextDiffer.exe`. It lists every repository below `C:\DEV`; choose another folder in Settings.
 2. Pick a repository. The checked-out branch is compared with the point where it split from origin's default branch.
 3. Click the repository or a folder in the tree for stacked diffs, or a file for only that diff.
 4. Choose Side by side, Inline, Left only (old) or Right only (new) in the toolbar. New and deleted files are always
@@ -18,17 +18,17 @@ pull request. It reads your local clones only and never contacts Azure DevOps, a
 | F9 / Shift+F9 | Next / previous file |
 | F5 | Read the repository again (also happens by itself when files, commits or branches change) |
 
-NextSpace never changes your files, index or local branches. Fetching updates only `origin/*`.
-Settings and viewed marks are stored in `%LOCALAPPDATA%\NextSpace`. Set `NEXTSPACE_DATA` to use another folder.
+NextDiffer never changes your files, index or local branches. Fetching updates only `origin/*`.
+Settings and viewed marks are stored in `%LOCALAPPDATA%\NextDiffer`. Set `NEXTDIFFER_DATA` to use another folder.
 
 ## Develop
 
 ```powershell
-dotnet test tests/NextSpace.Core.Tests
-dotnet publish src/NextSpace.App -c Release -o publish
-pwsh tools/New-SampleRepository.ps1 -Folder C:\Temp\nextspace-sample
+dotnet test tests/NextDiffer.Core.Tests
+dotnet publish src/NextDiffer.App -c Release -o publish
+pwsh tools/New-SampleRepository.ps1 -Folder C:\Temp\nextdiffer-sample
 ```
 
-- `src/NextSpace.Core`: git access, file tree, settings and viewed marks
-- `src/NextSpace.App`: WinUI 3 window; `Web` holds the diff pane, with Monaco 0.58.0 in `Web/monaco`
+- `src/NextDiffer.Core`: git access, file tree, settings and viewed marks
+- `src/NextDiffer.App`: WinUI 3 window; `Web` holds the diff pane, with Monaco 0.58.0 in `Web/monaco`
 - `tools/New-SampleRepository.ps1`: generates a repository to try the app without real code
