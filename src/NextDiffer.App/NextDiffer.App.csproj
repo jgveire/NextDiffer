@@ -6,7 +6,7 @@
     <RootNamespace>NextDiffer.App</RootNamespace>
     <AssemblyName>NextDiffer</AssemblyName>
     <!-- Shown in the title bar -->
-    <Version>1.6.0</Version>
+    <Version>1.7.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
     <Platform>x64</Platform>

@@ -39,7 +39,6 @@
     const editor = monaco.editor.createDiffEditor(host, {
       ...sharedOptions(), originalEditable: false, useInlineViewWhenSpaceIsLimited: false,
       renderMarginRevertIcon: false, renderGutterMenu: false,
-      hideUnchangedRegions: { enabled: true, contextLineCount: 3, minimumLineCount: 3, revealLineCount: 20 },
     });
     const entry = { host, editor, card: null, pool: idleEditors.diff };
     const resized = () => entry.card?.fit();
@@ -157,6 +156,8 @@
 
     get oneSided() { return this.file.kind === 'added' || this.file.kind === 'deleted'; }
 
+    get onlyRenamed() { return this.file.kind === 'renamed' && !this.file.added && !this.file.removed; }
+
     get collapsed() { return this.element.classList.contains('collapsed'); }
 
     collapse(value) {
@@ -195,13 +196,13 @@
       if (file.binary) {
         this.hasMessage = true;
         this.message('This is a binary file, so its contents are not shown.');
-      } else if (file.kind === 'renamed' && !file.added && !file.removed) {
+      } else if (this.onlyRenamed && view.mode === 'stack') {
         this.hasMessage = true;
         this.message('The file was renamed without content changes.');
       } else if (this.contents) {
         this.attach();
       } else if (!this.requested) {
-        this.load(false);
+        this.load(view.mode === 'single'); // a file opened by itself is always shown, however large
       }
     }
 
@@ -259,6 +260,10 @@
     applyOptions() {
       this.updateEditor({
         renderSideBySide: options.layout !== 'inline',
+        // The overview shows only the changes, a file opened by itself is shown completely.
+        hideUnchangedRegions: {
+          enabled: view.mode === 'stack', contextLineCount: 3, minimumLineCount: 3, revealLineCount: 20,
+        },
         enableSplitViewResizing: options.layout === 'sideBySide',
         ignoreTrimWhitespace: options.ignoreWhitespace,
         renderOverviewRuler: view.mode === 'single' && options.layout !== 'left',
@@ -284,7 +289,7 @@
     diffReady() {
       this.ready = true;
       this.entry.host.style.visibility = '';
-      const onlyWhitespace = options.ignoreWhitespace && this.changes().length === 0;
+      const onlyWhitespace = options.ignoreWhitespace && !this.onlyRenamed && this.changes().length === 0;
       this.note.hidden = !onlyWhitespace;
       this.note.textContent = 'Only whitespace changes';
       this.fit();
@@ -387,7 +392,7 @@
       if (view.mode === 'stack' && !card.ready && !card.hasMessage) scrollToCard(card);
       await card.whenSettled();
       if (view.id !== id) return;
-      const count = card.hasMessage ? 1 : card.changes().length;
+      const count = card.hasMessage || card.onlyRenamed ? 1 : card.changes().length;
       change ??= direction > 0 ? 0 : count - 1;
       if (change < 0 || change >= count) continue;
       pointer = { card: index, change };
@@ -398,7 +403,7 @@
   }
 
   function reveal(card, index) {
-    if (card.hasMessage) { scrollToCard(card); return; }
+    if (card.hasMessage || !card.changes().length) { scrollToCard(card); return; }
     const editor = card.entry.editor.getModifiedEditor();
     const line = Math.max(1, card.changes()[index].modifiedStartLineNumber);
     editor.setPosition({ lineNumber: line, column: 1 });
