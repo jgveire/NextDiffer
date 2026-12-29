@@ -46,6 +46,7 @@ public sealed partial class MainWindow : Window
     private int _showId;
     private bool _pageReady;
     private bool _settingSelection;
+    private bool _helpOpen;
 
     public MainWindow()
     {
@@ -121,9 +122,29 @@ public sealed partial class MainWindow : Window
             ShowNotice(InfoBarSeverity.Informational, "No repositories found", $"There are no git repositories in {root}. Choose another folder in Settings.");
 
         var current = repositories.FirstOrDefault(r => r.Path == _settings.LastRepository);
-        RepositoryPicker.SetItems(repositories.Select(r => new PickerItem(r.Path, r.Name)).ToList(), current?.Path);
+        ShowRepositories(repositories, current?.Path);
         if (current is not null) await OpenAsync(current.Path);
         else if (_repository is null) Post(new { type = "show", id = ++_showId, mode = "stack", files = Array.Empty<object>(), text = "Choose a repository to see the changes on its branches." });
+    }
+
+    private void ShowRepositories(IReadOnlyList<RepositoryInfo> repositories, string? selected) =>
+        RepositoryPicker.SetItems(repositories.Select(r => new PickerItem(r.Path, r.Name)).ToList(), selected);
+
+    private async void OnRepositoriesOpened() => await RefreshRepositoriesAsync();
+
+    /// <summary>Picks up repositories that were added or removed, and keeps the current one open.</summary>
+    private async Task RefreshRepositoriesAsync()
+    {
+        var root = _settings.RootFolder;
+        try
+        {
+            var repositories = await Task.Run(() => RepositoryScanner.Scan(root));
+            if (root == _settings.RootFolder) ShowRepositories(repositories, _repository?.Path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // A folder disappeared during the scan. Keep the list; the next time reads it again.
+        }
     }
 
     // ------------------------------------------------------------ loading
@@ -494,6 +515,12 @@ public sealed partial class MainWindow : Window
             case "open" when _root?.SelfAndDescendants().FirstOrDefault(i => i.Change?.Path == key) is { } item:
                 Select(item);
                 break;
+            case "help":
+                await ShowHelpAsync();
+                break;
+            case "refresh":
+                await RefreshAsync();
+                break;
             case "file":
                 SelectNeighbour(message.GetProperty("direction").GetInt32(),
                     message.TryGetProperty("startAt", out var start) ? start.GetString() : null);
@@ -644,7 +671,24 @@ public sealed partial class MainWindow : Window
     private void OnPreviousChangeKey(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; Navigate("change", -1); }
     private void OnNextFileKey(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; Navigate("file", 1); }
     private void OnPreviousFileKey(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; Navigate("file", -1); }
-    private async void OnRefreshKey(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; await ReloadAsync(); }
+    private async void OnRefreshKey(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; await RefreshAsync(); }
+    private async void OnHelpKey(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; await ShowHelpAsync(); }
+
+    private Task RefreshAsync() => Task.WhenAll(ReloadAsync(), RefreshRepositoriesAsync());
+
+    private async Task ShowHelpAsync()
+    {
+        if (_helpOpen) return; // a second dialog at the same time is an error
+        _helpOpen = true;
+        try
+        {
+            await new HelpDialog { XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme }.ShowAsync();
+        }
+        finally
+        {
+            _helpOpen = false;
+        }
+    }
 
     private void OnSplitterMoved(double delta) =>
         TreeColumn.Width = new GridLength(Math.Clamp(TreeColumn.Width.Value + delta, 200, 800));

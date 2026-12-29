@@ -443,7 +443,9 @@
   }, { capture: true, passive: true });
 
   window.addEventListener('keydown', event => {
-    const action = { F8: goToChange, F9: goToFile }[event.key];
+    const action = {
+      F1: () => send({ type: 'help' }), F5: () => send({ type: 'refresh' }), F8: goToChange, F9: goToFile,
+    }[event.key];
     if (!action) return;
     event.preventDefault();
     event.stopPropagation();

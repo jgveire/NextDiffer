@@ -23,6 +23,9 @@ public sealed partial class SearchPicker : UserControl
 
     public event Action<string>? Picked;
 
+    /// <summary>The list was opened; <see cref="SetItems"/> can still update it.</summary>
+    public event Action? Opened;
+
     public string Caption
     {
         get => _caption;
@@ -72,6 +75,7 @@ public sealed partial class SearchPicker : UserControl
         Search.Text = "";
         Filter(_selected);
         Search.Focus(FocusState.Programmatic);
+        Opened?.Invoke();
     }
 
     private void OnSearch(object sender, TextChangedEventArgs e) => Filter(Search.Text.Length == 0 ? _selected : null);

@@ -4,6 +4,7 @@
     xmlns:local="using:NextDiffer.App" Title="NextDiffer">
   <Grid x:Name="Root" Background="{ThemeResource PageBrush}" KeyboardAcceleratorPlacementMode="Hidden">
     <Grid.KeyboardAccelerators>
+      <KeyboardAccelerator Key="F1" Invoked="OnHelpKey" />
       <KeyboardAccelerator Key="F8" Invoked="OnNextChangeKey" />
       <KeyboardAccelerator Key="F8" Modifiers="Shift" Invoked="OnPreviousChangeKey" />
       <KeyboardAccelerator Key="F9" Invoked="OnNextFileKey" />
@@ -25,7 +26,7 @@
         <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <local:SearchPicker x:Name="RepositoryPicker" Caption="Repository" Glyph="&#xE8F1;" Picked="OnRepositoryPicked" />
+        <local:SearchPicker x:Name="RepositoryPicker" Caption="Repository" Glyph="&#xE8F1;" Picked="OnRepositoryPicked" Opened="OnRepositoriesOpened" />
         <local:SearchPicker x:Name="BranchPicker" Caption="Branch" Glyph="&#xE8D4;" Picked="OnBranchPicked" />
         <TextBlock Text="into" VerticalAlignment="Center" Foreground="{ThemeResource MutedBrush}" />
         <local:SearchPicker x:Name="BasePicker" Caption="Base branch" Glyph="&#xE8D4;" Picked="OnBasePicked" />

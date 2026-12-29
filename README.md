@@ -6,6 +6,7 @@ pull request. It reads your local clones only and never contacts Azure DevOps, a
 ## Use
 
 1. Start `publish\NextDiffer.exe`. It lists every repository below `C:\DEV`; choose another folder in Settings.
+   New repositories show up when you open the repository list or press F5.
 2. Pick a repository. The checked-out branch is compared with the point where it split from origin's default branch.
 3. Click the repository or a folder in the tree for stacked diffs, or a file for only that diff.
 4. Choose Side by side, Inline, Left only (old) or Right only (new) in the toolbar. New and deleted files are always
@@ -14,6 +15,7 @@ pull request. It reads your local clones only and never contacts Azure DevOps, a
 
 | Key | Action |
 |---|---|
+| F1 | Show all shortcuts |
 | F8 / Shift+F8 | Next / previous change |
 | F9 / Shift+F9 | Next / previous file |
 | Up / Down, Page Up / Page Down | Move through an open dropdown; Enter chooses, Esc closes. Down also opens a dropdown |
