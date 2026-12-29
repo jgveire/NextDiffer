@@ -1,3 +1,4 @@
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace NextDiffer.App;
@@ -50,4 +51,13 @@ public sealed partial class HelpDialog : ContentDialog
             new("Ctrl + C", "Copy the selected text"),
         ]),
     ];
+
+    /// <summary>A dialog stretches its button over half the width, which is far too much for one this wide.</summary>
+    protected override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        if (GetTemplateChild("CloseButton") is not Button close) return;
+        close.Width = 120;
+        close.HorizontalAlignment = HorizontalAlignment.Right;
+    }
 }
