@@ -14,6 +14,7 @@ public sealed record PickerItem(string Value, string Title, string Subtitle = ""
 /// <summary>A dropdown with a search box, used for repositories, branches and commits.</summary>
 public sealed partial class SearchPicker : UserControl
 {
+    private const int PageSize = 8;
     private IReadOnlyList<PickerItem> _items = [];
     private string? _selected;
     private string _caption = "";
@@ -42,7 +43,8 @@ public sealed partial class SearchPicker : UserControl
         _items = items;
         _selected = selected;
         UpdateLabel();
-        if (changed) Filter();
+        // A refresh while the list is open keeps the row that the arrow keys reached.
+        if (changed) Filter(Popup.IsOpen && List.SelectedItem is PickerItem current ? current.Value : _selected);
     }
 
     private void UpdateLabel()
@@ -53,31 +55,55 @@ public sealed partial class SearchPicker : UserControl
         ToolTipService.SetToolTip(Opener, title is null ? null : $"{Caption}: {title}");
     }
 
-    private void Filter()
+    /// <summary>Shows the items that match the search and highlights one, by default the first.</summary>
+    private void Filter(string? highlighted)
     {
         var words = Search.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var shown = _items.Where(i => words.All(w =>
             i.Title.Contains(w, StringComparison.OrdinalIgnoreCase)
             || i.Subtitle.Contains(w, StringComparison.OrdinalIgnoreCase))).ToList();
         List.ItemsSource = shown;
-        List.SelectedItem = shown.FirstOrDefault(i => i.Value == _selected);
+        List.SelectedItem = shown.FirstOrDefault(i => i.Value == highlighted) ?? shown.FirstOrDefault();
+        if (List.SelectedItem is { } item) List.ScrollIntoView(item);
     }
 
     private void OnOpened(object sender, object e)
     {
         Search.Text = "";
-        Filter();
+        Filter(_selected);
         Search.Focus(FocusState.Programmatic);
-        if (List.SelectedItem is { } item) List.ScrollIntoView(item);
     }
 
-    private void OnSearch(object sender, TextChangedEventArgs e) => Filter();
+    private void OnSearch(object sender, TextChangedEventArgs e) => Filter(Search.Text.Length == 0 ? _selected : null);
 
     private void OnSearchKey(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key != VirtualKey.Enter || List.Items.FirstOrDefault() is not PickerItem first) return;
+        var step = e.Key switch
+        {
+            VirtualKey.Down => 1,
+            VirtualKey.Up => -1,
+            VirtualKey.PageDown => PageSize,
+            VirtualKey.PageUp => -PageSize,
+            _ => 0,
+        };
+        if (step == 0 && e.Key != VirtualKey.Enter) return;
         e.Handled = true;
-        Pick(first);
+        if (List.Items.Count == 0) return;
+        if (step == 0)
+        {
+            if (List.SelectedItem is PickerItem item) Pick(item);
+            return;
+        }
+
+        List.SelectedIndex = Math.Clamp(List.SelectedIndex + step, 0, List.Items.Count - 1);
+        List.ScrollIntoView(List.SelectedItem);
+    }
+
+    private void OnOpenerKey(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Down || Popup.IsOpen) return;
+        e.Handled = true;
+        Popup.ShowAt(Opener);
     }
 
     private void OnClick(object sender, ItemClickEventArgs e) => Pick((PickerItem)e.ClickedItem);

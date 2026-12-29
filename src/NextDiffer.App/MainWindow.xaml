@@ -81,7 +81,7 @@
         </Button>
         <ToggleButton x:Name="IgnoreWhitespace" Margin="8,0,0,0" Click="OnOptions"
                       ToolTipService.ToolTip="Hide changes in leading and trailing whitespace">Ignore whitespace</ToggleButton>
-        <DropDownButton x:Name="LayoutButton" ToolTipService.ToolTip="How to show the old (left) and new (right) version">
+        <DropDownButton x:Name="LayoutButton" KeyDown="OnDropDownKey" ToolTipService.ToolTip="How to show the old (left) and new (right) version">
           <DropDownButton.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
               <RadioMenuFlyoutItem x:Name="SideBySideItem" Text="Side by side" Tag="sideBySide" Click="OnLayout" />
@@ -115,12 +115,12 @@
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <TextBox x:Name="FileFilter" PlaceholderText="Filter files" TextChanged="OnFilter" />
-          <DropDownButton x:Name="KindFilter" Grid.Column="1" AutomationProperties.Name="Filter by change type"
+          <DropDownButton x:Name="KindFilter" KeyDown="OnDropDownKey" Grid.Column="1" AutomationProperties.Name="Filter by change type"
                           ToolTipService.ToolTip="Filter by change type">
             <FontIcon Glyph="&#xE71C;" FontSize="14" />
             <DropDownButton.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight">
-                <StackPanel>
+                <StackPanel XYFocusKeyboardNavigation="Enabled">
                   <CheckBox x:Name="ShowAdded" IsChecked="True" Click="OnKindFilter">Added</CheckBox>
                   <CheckBox x:Name="ShowModified" IsChecked="True" Click="OnKindFilter">Modified</CheckBox>
                   <CheckBox x:Name="ShowRenamed" IsChecked="True" Click="OnKindFilter">Renamed</CheckBox>

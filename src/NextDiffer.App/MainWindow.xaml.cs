@@ -632,6 +632,14 @@ public sealed partial class MainWindow : Window
     private void OnNextFile(object sender, RoutedEventArgs e) => Navigate("file", 1);
     private void OnPreviousFile(object sender, RoutedEventArgs e) => Navigate("file", -1);
 
+    private void OnDropDownKey(object sender, KeyRoutedEventArgs e)
+    {
+        var button = (DropDownButton)sender;
+        if (e.Key != Windows.System.VirtualKey.Down || button.Flyout.IsOpen) return;
+        e.Handled = true;
+        button.Flyout.ShowAt(button);
+    }
+
     private void OnNextChangeKey(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; Navigate("change", 1); }
     private void OnPreviousChangeKey(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; Navigate("change", -1); }
     private void OnNextFileKey(KeyboardAccelerator s, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; Navigate("file", 1); }

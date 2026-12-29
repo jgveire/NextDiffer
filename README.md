@@ -16,6 +16,7 @@ pull request. It reads your local clones only and never contacts Azure DevOps, a
 |---|---|
 | F8 / Shift+F8 | Next / previous change |
 | F9 / Shift+F9 | Next / previous file |
+| Up / Down, Page Up / Page Down | Move through an open dropdown; Enter chooses, Esc closes. Down also opens a dropdown |
 | F5 | Read the repository again (also happens by itself when files, commits or branches change) |
 
 NextDiffer never changes your files, index or local branches. Fetching updates only `origin/*`.
